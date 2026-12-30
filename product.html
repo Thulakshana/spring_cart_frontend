@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add Product</title>
+</head>
+<body>
+    <h2>Add New Product</h2>
+
+    <form id="productForm" enctype="multipart/form-data">
+        <label for="product_name">Product Name</label><br>
+        <input type="text" id="product_name" required><br><br>
+
+        <label for="description">Description</label><br>
+        <textarea id="description" rows="4" required></textarea><br><br>
+
+        <label for="quantity_of_product">Quantity</label><br>
+        <input type="number" id="quantity_of_product" min="1" required><br><br>
+
+        <label for="price">Price</label><br>
+        <input type="number" id="price" min="0.01" step="0.01" required><br><br>
+
+        <label for="image">Product Image</label><br>
+        <input type="file" id="image" accept="image/jpeg,image/png,image/webp" required><br><br>
+
+        <button type="submit" id="submitButton">Add Product</button>
+    </form>
+
+    <p id="message"></p>
+
+    <script>
+        const API_BASE = "http://localhost:8081";
+
+        // Only logged-in admins can open this page.
+        const token = localStorage.getItem("token");
+        const role = localStorage.getItem("user_role");
+
+        if (!token) {
+            window.location.replace("login.html");
+        } else if (!role || role.toLowerCase() !== "admin") {
+            window.location.replace("user-dashboard.html");
+        }
+
+        document.getElementById("productForm").addEventListener("submit", async function (event) {
+            event.preventDefault();
+
+            const message = document.getElementById("message");
+            const submitButton = document.getElementById("submitButton");
+
+            const productName = document.getElementById("product_name").value.trim();
+            const description = document.getElementById("description").value.trim();
+            const quantity = Number(document.getElementById("quantity_of_product").value);
+            const price = document.getElementById("price").value;
+            const image = document.getElementById("image").files[0];
+
+            if (!productName || !description || quantity <= 0 || Number(price) <= 0 || !image) {
+                message.textContent = "Please enter valid product details and select an image.";
+                return;
+            }
+
+            const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+            if (!allowedTypes.includes(image.type)) {
+                message.textContent = "Only JPG, PNG and WEBP images are allowed.";
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("product_name", productName);
+            formData.append("description", description);
+            formData.append("quantity_of_product", quantity);
+            formData.append("price", price);
+            formData.append("image", image);
+
+            submitButton.disabled = true;
+            message.textContent = "Uploading product...";
+
+            try {
+                const response = await fetch(`${API_BASE}/product/add`, {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${token}`
+                    },
+                    body: formData
+                });
+
+                const responseText = await response.text();
+
+                if (!response.ok) {
+                    throw new Error(responseText || `Product upload failed (${response.status})`);
+                }
+
+                message.textContent = "Product added successfully.";
+                document.getElementById("productForm").reset();
+
+            } catch (error) {
+                message.textContent = error.message;
+            } finally {
+                submitButton.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>

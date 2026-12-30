@@ -1,11 +1,66 @@
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+    <title>Admin Dashboard</title>
 </head>
 <body>
+
+    <h2>Admin Dashboard</h2>
+
     <a href="update-profile.html">Update Profile</a>
+
+    <br><br>
+
+     <a href="product.html">add product</a>
+
+    <br><br>
+
+    <button type="button" onclick="logout()">Log Out</button>
+
+    <script>
+        const API_BASE = "http://localhost:8081";
+
+        async function logout() {
+
+            const token = localStorage.getItem("token");
+
+            if (!token) {
+                localStorage.removeItem("user_role");
+                window.location.href = "login.html";
+                return;
+            }
+
+            try {
+
+                const response = await fetch(`${API_BASE}/logout/logged_out`, {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${token}`
+                    }
+                });
+
+                if (!response.ok) {
+                    throw new Error("Logout failed");
+                }
+
+                // Clear login details
+                localStorage.removeItem("token");
+                localStorage.removeItem("user_role");
+
+                // Redirect to login page
+                window.location.href = "login.html";
+
+            } catch (error) {
+
+                alert(error.message);
+
+            }
+        }
+    </script>
+
 </body>
 </html>
+```
