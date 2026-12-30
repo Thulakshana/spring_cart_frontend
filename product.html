@@ -1,104 +1,238 @@
+
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Add Product</title>
+    <title>Products</title>
 </head>
 <body>
-    <h2>Add New Product</h2>
 
-    <form id="productForm" enctype="multipart/form-data">
-        <label for="product_name">Product Name</label><br>
-        <input type="text" id="product_name" required><br><br>
+    <h1>Our Products</h1>
 
-        <label for="description">Description</label><br>
-        <textarea id="description" rows="4" required></textarea><br><br>
+    <button onclick="go_to_cart()">View Cart</button>
 
-        <label for="quantity_of_product">Quantity</label><br>
-        <input type="number" id="quantity_of_product" min="1" required><br><br>
+    <button onclick="logout()">Logout</button>
 
-        <label for="price">Price</label><br>
-        <input type="number" id="price" min="0.01" step="0.01" required><br><br>
+    <hr>
 
-        <label for="image">Product Image</label><br>
-        <input type="file" id="image" accept="image/jpeg,image/png,image/webp" required><br><br>
-
-        <button type="submit" id="submitButton">Add Product</button>
-    </form>
-
-    <p id="message"></p>
+    <div id="product_container">
+        Loading products...
+    </div>
 
     <script>
-        const API_BASE = "http://localhost:8081";
 
-        // Only logged-in admins can open this page.
-        const token = localStorage.getItem("token");
-        const role = localStorage.getItem("user_role");
+        const API_URL = "http://localhost:8081";
 
-        if (!token) {
-            window.location.replace("login.html");
-        } else if (!role || role.toLowerCase() !== "admin") {
-            window.location.replace("user-dashboard.html");
-        }
-
-        document.getElementById("productForm").addEventListener("submit", async function (event) {
-            event.preventDefault();
-
-            const message = document.getElementById("message");
-            const submitButton = document.getElementById("submitButton");
-
-            const productName = document.getElementById("product_name").value.trim();
-            const description = document.getElementById("description").value.trim();
-            const quantity = Number(document.getElementById("quantity_of_product").value);
-            const price = document.getElementById("price").value;
-            const image = document.getElementById("image").files[0];
-
-            if (!productName || !description || quantity <= 0 || Number(price) <= 0 || !image) {
-                message.textContent = "Please enter valid product details and select an image.";
-                return;
-            }
-
-            const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
-            if (!allowedTypes.includes(image.type)) {
-                message.textContent = "Only JPG, PNG and WEBP images are allowed.";
-                return;
-            }
-
-            const formData = new FormData();
-            formData.append("product_name", productName);
-            formData.append("description", description);
-            formData.append("quantity_of_product", quantity);
-            formData.append("price", price);
-            formData.append("image", image);
-
-            submitButton.disabled = true;
-            message.textContent = "Uploading product...";
+        // Load all products
+        async function load_products() {
 
             try {
-                const response = await fetch(`${API_BASE}/product/add`, {
-                    method: "POST",
-                    headers: {
-                        "Authorization": `Bearer ${token}`
-                    },
-                    body: formData
-                });
 
-                const responseText = await response.text();
+                const response = await fetch(
+                    API_URL + "/product/all"
+                );
 
                 if (!response.ok) {
-                    throw new Error(responseText || `Product upload failed (${response.status})`);
+                    throw new Error("Failed to load products");
                 }
 
-                message.textContent = "Product added successfully.";
-                document.getElementById("productForm").reset();
+                const products = await response.json();
+
+                const container = document.getElementById(
+                    "product_container"
+                );
+
+                container.innerHTML = "";
+
+                if (products.length === 0) {
+                    container.innerHTML = "<h3>No products available</h3>";
+                    return;
+                }
+
+                products.forEach(product => {
+
+                    const card = document.createElement("div");
+
+                    card.innerHTML = `
+                        <h2>${product.product_name}</h2>
+
+                        <img
+                            src="${API_URL}/${product.image_path}"
+                            width="150"
+                            alt="${product.product_name}"
+                        >
+
+                        <p>${product.description}</p>
+
+                        <p>Price: ${product.price}</p>
+
+                        <p>Available: ${product.quantity_of_product}</p>
+
+                        <label>Quantity:</label>
+
+                        <input
+                            type="number"
+                            id="quantity_${product.product_id}"
+                            value="1"
+                            min="1"
+                            max="${product.quantity_of_product}"
+                        >
+
+                        <button
+                            onclick="add_to_cart(${product.product_id}, ${product.quantity_of_product})"
+                        >
+                            Add To Cart
+                        </button>
+
+                        <hr>
+                    `;
+
+                    container.appendChild(card);
+
+                });
 
             } catch (error) {
-                message.textContent = error.message;
-            } finally {
-                submitButton.disabled = false;
+
+                console.error(error);
+
+                document.getElementById("product_container")
+                    .innerHTML = "Unable to load products";
+
             }
-        });
+
+        }
+
+
+        // Add product to cart
+        async function add_to_cart(product_id, available_quantity) {
+
+            const token = localStorage.getItem("token");
+
+            const role = localStorage.getItem("user_role");
+
+            if (!token) {
+
+                alert("Please register or login first");
+
+                window.location.href = "register.html";
+
+                return;
+
+            }
+
+            if (role !== "user") {
+
+                alert("Only customers can add products to cart");
+
+                return;
+
+            }
+
+            const quantity = Number(
+                document.getElementById(
+                    "quantity_" + product_id
+                ).value
+            );
+
+            if (!Number.isInteger(quantity) ||
+                quantity <= 0 ||
+                quantity > available_quantity) {
+
+                alert("Please enter a valid quantity");
+
+                return;
+
+            }
+
+            try {
+
+                const response = await fetch(
+                    API_URL + "/cart/add",
+                    {
+                        method: "POST",
+
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": "Bearer " + token
+                        },
+
+                        body: JSON.stringify({
+                            product_id: product_id,
+                            quantity: quantity
+                        })
+                    }
+                );
+
+                if (response.status === 401 ||
+                    response.status === 403) {
+
+                    alert("Please login with a valid customer account");
+
+                    return;
+
+                }
+
+                if (!response.ok) {
+
+                    const error = await response.text();
+
+                    alert(error || "Unable to add product");
+
+                    return;
+
+                }
+
+                alert("Product added to cart successfully!");
+
+                // Refresh stock quantity
+                load_products();
+
+            } catch (error) {
+
+                console.error(error);
+
+                alert("Server connection failed");
+
+            }
+
+        }
+
+
+        // Go to cart
+        function go_to_cart() {
+
+            const token = localStorage.getItem("token");
+
+            if (!token) {
+
+                alert("Please login first");
+
+                window.location.href = "register.html";
+
+                return;
+
+            }
+
+            window.location.href = "cart.html";
+
+        }
+
+
+        // Logout
+        function logout() {
+
+            localStorage.removeItem("token");
+
+            localStorage.removeItem("user_role");
+
+            window.location.href = "login.html";
+
+        }
+
+
+        // Load products when page opens
+        load_products();
+
     </script>
+
 </body>
 </html>
