@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Update Profile</title>
+</head>
+<body>
+  <h2>Update My Profile</h2>
+  <form id="profileForm">
+    <label>Full name</label><br>
+    <input type="text" id="full_name" required><br><br>
+
+    <label>Age</label><br>
+    <input type="number" id="age" min="1" required><br><br>
+
+    <button type="submit">Save Changes</button>
+  </form>
+  <p id="message"></p>
+
+  <script>
+    const API_BASE = "http://localhost:8081";
+    const token = localStorage.getItem("token");
+
+    // Profile page is only for an authenticated user.
+    if (!token) {
+      window.location.href = "login.html";
+    }
+
+    document.getElementById("profileForm").addEventListener("submit", async function (event) {
+      event.preventDefault();
+
+      const profileData = {
+        full_name: document.getElementById("full_name").value.trim(),
+        age: Number(document.getElementById("age").value)
+      };
+
+      const message = document.getElementById("message");
+
+      try {
+        const response = await fetch(`${API_BASE}/profile/update`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
+          },
+          body: JSON.stringify(profileData)
+        });
+
+        const result = await response.json().catch(() => null);
+
+        if (!response.ok) {
+          throw new Error(result?.message || result?.error || `Profile update failed (${response.status})`);
+        }
+
+        message.textContent = "Profile updated successfully.";
+      } catch (error) {
+        message.textContent = error.message;
+      }
+    });
+  </script>
+</body>
+</html>

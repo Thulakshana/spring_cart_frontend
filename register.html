@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register</title>
+</head>
+<body>
+  <h2>Create Account</h2>
+  <form id="registerForm">
+    <label>Full name</label><br>
+    <input type="text" id="full_name" required><br><br>
+
+    <label>Age</label><br>
+    <input type="number" id="age" min="1" required><br><br>
+
+    <label>Role</label><br>
+    <select id="user_role" required>
+      <option value="user">User</option>
+      <option value="admin">Admin</option>
+    </select><br><br>
+
+    <label>Username</label><br>
+    <input type="text" id="username" required><br><br>
+
+    <label>Password</label><br>
+    <input type="password" id="password" required><br><br>
+
+    <button type="submit">Register</button>
+  </form>
+  <p id="message"></p>
+  <p>Already registered? <a href="login.html">Login</a></p>
+
+  <script>
+    const API_BASE = "http://localhost:8081";
+
+    document.getElementById("registerForm").addEventListener("submit", async function (event) {
+      event.preventDefault();
+
+      const userData = {
+        full_name: document.getElementById("full_name").value.trim(),
+        age: Number(document.getElementById("age").value),
+        user_role: document.getElementById("user_role").value,
+        username: document.getElementById("username").value.trim(),
+        password: document.getElementById("password").value
+      };
+
+      const message = document.getElementById("message");
+
+      try {
+        const response = await fetch(`${API_BASE}/register/register`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(userData)
+        });
+
+        const result = await response.json().catch(() => null);
+
+        if (!response.ok) {
+          throw new Error(result?.message || result?.error || `Registration failed (${response.status})`);
+        }
+
+        message.textContent = "Registration successful. Please log in.";
+        document.getElementById("registerForm").reset();
+      } catch (error) {
+        message.textContent = error.message;
+      }
+    });
+  </script>
+</body>
+</html>
